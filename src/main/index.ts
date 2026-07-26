@@ -264,7 +264,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.getEnvironment, (): EnvironmentInfo => {
     const encoder = selectEncoder(settings.get().encoder, ffmpeg.encoders, platform, {
-      allowRestricted: isDev,
+      allowRestricted: isDev || ffmpeg.gpl,
     })
     return {
       appVersion: app.getVersion(),
@@ -315,7 +315,12 @@ async function bootstrap(): Promise<void> {
     ffmpeg,
     platform,
     rnnoiseModelPath: existsSync(rnnoiseModel) ? rnnoiseModel : undefined,
-    allowRestrictedEncoders: isDev,
+    // Restricted (GPL) encoders are allowed in dev, and also when the FFmpeg
+    // binary itself is a GPL build — that already marks this as an evaluation
+    // build that must never be sold (the smoke test's gplBuild flag is the
+    // release gate), and refusing x264 there would only strand machines
+    // without a working hardware encoder.
+    allowRestrictedEncoders: isDev || ffmpeg.gpl,
   })
 
   session.on('status', (status) => window?.webContents.send(IPC.onStatus, status))

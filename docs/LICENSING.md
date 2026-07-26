@@ -51,8 +51,9 @@ The app defends against this in two places:
 - `probeFfmpeg()` reads the build configuration and sets a `gpl` flag, surfaced
   in the diagnostics bundle and the environment info.
 - `selectEncoder()` refuses to auto-select any encoder marked `restricted`
-  (currently `libx264`) unless explicitly allowed, which only happens in
-  development builds.
+  (currently `libx264`) unless explicitly allowed, which happens only in
+  development builds and in evaluation builds that bundle a GPL FFmpeg — a
+  build the `gplBuild` flag already bars from release.
 
 ### LGPL obligations when shipping FFmpeg
 

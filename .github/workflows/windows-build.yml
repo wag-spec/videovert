@@ -1,0 +1,53 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: ['main', 'claude/**']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  installer:
+    name: Windows installer
+    # Deliberately not gated on the test job: a flaky test must not block an
+    # evaluation installer. Release builds should gate on tests.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Evaluation FFmpeg. This is a GPL build, which the app detects: it runs
+      # unlocked as an evaluation build and reports gplBuild=true. A sellable
+      # release must swap in an LGPL build — see docs/SHIPPING.md.
+      - name: Bundle FFmpeg (GPL, evaluation only)
+        shell: pwsh
+        run: |
+          curl.exe -L -o ffmpeg.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffdist
+          $exe = Get-ChildItem -Recurse ffdist -Filter ffmpeg.exe | Select-Object -First 1
+          Copy-Item $exe.FullName resources/ffmpeg/ffmpeg.exe
+
+      - run: npm run dist:win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VerticalLive-windows-setup
+          path: release/*.exe
+          if-no-files-found: error

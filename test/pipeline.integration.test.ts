@@ -123,11 +123,13 @@ describe('ffmpeg pipeline (integration)', () => {
       framing: { ...DEFAULT_FRAMING },
       audio: { ...DEFAULT_AUDIO, noiseSuppression: 'light', removeRumble: true },
       // Point the "RTMP" leg at a local file. The fifo muxer, the flv muxer and
-      // every encoder setting are still exactly what ships.
+      // every encoder setting are still exactly what ships. serverUrl must end
+      // with '/' and the key must be a bare filename: joining '' with an
+      // absolute Windows path used to produce "/C:\..." and fail on Windows.
       stream: {
         enabled: true,
-        serverUrl: '',
-        streamKey: livePath,
+        serverUrl: `${dir.replace(/\\/g, '/')}/`,
+        streamKey: 'live.flv',
         target: {
           width: 720,
           height: 1280,
