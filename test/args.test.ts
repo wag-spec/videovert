@@ -211,6 +211,54 @@ describe('buildFfmpegArgs', () => {
   })
 })
 
+describe('output dimension normalisation', () => {
+  // Regression: an odd width reached libx264 and failed with "width not
+  // divisible by 2" several seconds into a live session. Every H.264 encoder
+  // rejects odd dimensions under yuv420p, so they must never leave the builder.
+  it('snaps an odd recording width to even', () => {
+    const { args } = build({
+      record: { ...record, target: { ...DEFAULT_RECORD_TARGET, width: 405, height: 721 } },
+    })
+    const graph = after(args, '-filter_complex')!
+    expect(graph).toContain('scale=404:720')
+    expect(graph).not.toContain('405')
+    expect(graph).not.toContain('721')
+  })
+
+  it('snaps an odd streaming width to even', () => {
+    const { args } = build({
+      stream: { ...stream, target: { ...DEFAULT_STREAM_TARGET, width: 719, height: 1279 } },
+    })
+    expect(after(args, '-filter_complex')!).toContain('scale=718:1278')
+  })
+
+  it('rounds a fractional framerate to a whole number', () => {
+    const { branches } = build({
+      stream: { ...stream, target: { ...DEFAULT_STREAM_TARGET, fps: 29.97 } },
+    })
+    expect(branches.find((b) => b.id === 'live')!.fps).toBe(30)
+  })
+
+  it('never emits an odd dimension for any plausible target', () => {
+    for (const [w, h] of [[405, 721], [719, 1279], [1, 1], [1081, 1921], [3, 5]]) {
+      const { branches } = build({
+        record: { ...record, target: { ...DEFAULT_RECORD_TARGET, width: w, height: h } },
+      })
+      const b = branches.find((x) => x.id === 'record')!
+      expect(b.width % 2, `${w}x${h}`).toBe(0)
+      expect(b.height % 2).toBe(0)
+      expect(b.width).toBeGreaterThanOrEqual(2)
+      expect(b.height).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('leaves the standard presets untouched', () => {
+    const { branches } = build()
+    expect(branches.find((b) => b.id === 'record')).toMatchObject({ width: 1080, height: 1920 })
+    expect(branches.find((b) => b.id === 'live')).toMatchObject({ width: 720, height: 1280 })
+  })
+})
+
 describe('expandFilenameTemplate', () => {
   it('expands date tokens with zero padding', () => {
     const at = new Date(2026, 6, 4, 9, 5, 3) // 4 Jul 2026 09:05:03 local

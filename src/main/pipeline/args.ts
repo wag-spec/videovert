@@ -1,4 +1,5 @@
 import { buildFilterGraph, type GraphBranch } from './graph.js'
+import { toEven } from './framing.js'
 import { audioEncoderArgs, videoEncoderArgs, type EncoderInfo } from './encoders.js'
 import {
   OUTPUT_QUEUE_PACKETS,
@@ -164,6 +165,24 @@ export function previewOutputArgs(videoLabel: string): string[] {
   return ['-map', videoLabel, '-q:v', '7', '-f', 'mpjpeg', 'pipe:1']
 }
 
+/**
+ * Force an output branch onto even dimensions.
+ *
+ * H.264 with yuv420p subsamples chroma by two in both axes, so every encoder
+ * rejects an odd width or height. Settings files, custom presets and a user
+ * typing their own resolution can all produce one. Catching it here turns a
+ * cryptic `width not divisible by 2` several seconds into a live broadcast into
+ * a silently correct stream.
+ */
+export function normalizeBranch(branch: GraphBranch): GraphBranch {
+  return {
+    ...branch,
+    width: toEven(branch.width),
+    height: toEven(branch.height),
+    fps: Math.max(1, Math.round(branch.fps)),
+  }
+}
+
 export function expandFilenameTemplate(template: string, at: Date): string {
   const pad = (n: number, w = 2) => String(n).padStart(w, '0')
   return template
@@ -195,28 +214,34 @@ export function buildFfmpegArgs(options: BuildArgsOptions): BuiltArgs {
 
   const branches: GraphBranch[] = []
   if (record) {
-    branches.push({
-      id: 'record',
-      width: record.target.width,
-      height: record.target.height,
-      fps: record.target.fps,
-    })
+    branches.push(
+      normalizeBranch({
+        id: 'record',
+        width: record.target.width,
+        height: record.target.height,
+        fps: record.target.fps,
+      }),
+    )
   }
   if (stream) {
-    branches.push({
-      id: 'live',
-      width: stream.target.width,
-      height: stream.target.height,
-      fps: stream.target.fps,
-    })
+    branches.push(
+      normalizeBranch({
+        id: 'live',
+        width: stream.target.width,
+        height: stream.target.height,
+        fps: stream.target.fps,
+      }),
+    )
   }
   if (preview) {
-    branches.push({
-      id: 'preview',
-      width: PREVIEW_WIDTH,
-      height: PREVIEW_HEIGHT,
-      fps: PREVIEW_FPS,
-    })
+    branches.push(
+      normalizeBranch({
+        id: 'preview',
+        width: PREVIEW_WIDTH,
+        height: PREVIEW_HEIGHT,
+        fps: PREVIEW_FPS,
+      }),
+    )
   }
 
   const hasAudio = audioDevice !== null
@@ -231,7 +256,10 @@ export function buildFfmpegArgs(options: BuildArgsOptions): BuiltArgs {
     rnnoiseModelPath: options.rnnoiseModelPath,
   })
 
-  const args: string[] = ['-hide_banner', '-loglevel', 'info', '-nostdin']
+  // Deliberately no `-nostdin`: the supervisor stops a session by writing "q",
+  // which lets FFmpeg finalise the recording properly. Killing the process
+  // instead can leave a container without its index.
+  const args: string[] = ['-hide_banner', '-loglevel', 'info']
 
   args.push(...inputArgs(videoDevice, captureFormat, videoDevice.backend))
   if (audioDevice) {
