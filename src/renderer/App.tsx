@@ -86,10 +86,45 @@ export function App(): React.JSX.Element {
   const videoDevices = useMemo(() => devices.filter((d) => d.kind === 'video'), [devices])
   const audioDevices = useMemo(() => devices.filter((d) => d.kind === 'audio'), [devices])
 
-  const patch = useCallback(async (update: Partial<AppSettings>) => {
-    const next = await api.updateSettings(update)
-    setSettings(next)
+  // Sliders fire change events on every tick of a drag, and every settings
+  // update is an IPC round-trip plus a settings.json rewrite. Update the UI
+  // instantly, persist after the drag settles — and flush before anything
+  // that reads settings in the main process, so a quick drag-then-go-live
+  // never starts from stale values.
+  const pendingSave = useRef<AppSettings | null>(null)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const flushSettings = useCallback(async () => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    const pending = pendingSave.current
+    if (pending) {
+      pendingSave.current = null
+      await api.updateSettings(pending)
+    }
   }, [])
+
+  const patch = useCallback(
+    (update: Partial<AppSettings>) => {
+      setSettings((current) => {
+        if (!current) return current
+        const next = { ...current, ...update }
+        pendingSave.current = next
+        if (saveTimer.current) clearTimeout(saveTimer.current)
+        saveTimer.current = setTimeout(() => void flushSettings(), 300)
+        return next
+      })
+    },
+    [flushSettings],
+  )
+
+  useEffect(() => {
+    return () => {
+      void flushSettings()
+    }
+  }, [flushSettings])
 
   useEffect(() => {
     if (!settings?.source.videoDeviceId) return
@@ -108,11 +143,12 @@ export function App(): React.JSX.Element {
     setBusy(true)
     setError(null)
     setWarnings([])
+    await flushSettings()
     const result = await api.startSession({ mode })
     if (!result.ok) setError(result.error ?? 'Could not start')
     if (result.warnings?.length) setWarnings(result.warnings)
     setBusy(false)
-  }, [mode])
+  }, [mode, flushSettings])
 
   const stop = useCallback(async () => {
     await api.stopSession()

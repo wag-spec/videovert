@@ -11,14 +11,24 @@ import type { AppSettings } from '../../shared/types.js'
  * by accident. Writes are atomic — a power cut during a save leaves the
  * previous settings intact rather than a truncated file.
  */
+/** Codec applied to secret fields on their way to and from disk. */
+export interface SecretsCodec {
+  encrypt(value: string): string
+  decrypt(value: string): string
+}
+
+const IDENTITY_CODEC: SecretsCodec = { encrypt: (v) => v, decrypt: (v) => v }
+
 export class SettingsStore {
   private readonly path: string
   private readonly fallbackRecordDir: string
+  private readonly secrets: SecretsCodec
   private cache: AppSettings | null = null
 
-  constructor(userDataDir: string, recordDir: string) {
+  constructor(userDataDir: string, recordDir: string, secrets: SecretsCodec = IDENTITY_CODEC) {
     this.path = join(userDataDir, 'settings.json')
     this.fallbackRecordDir = recordDir
+    this.secrets = secrets
   }
 
   async load(): Promise<AppSettings> {
@@ -27,7 +37,10 @@ export class SettingsStore {
     try {
       const raw = await readFile(this.path, 'utf8')
       const parsed = JSON.parse(raw) as unknown
-      this.cache = mergeSettings(defaults, parsed)
+      const merged = mergeSettings(defaults, parsed)
+      // The in-memory cache is always plaintext; only the file is encrypted.
+      merged.stream.streamKey = this.secrets.decrypt(merged.stream.streamKey)
+      this.cache = merged
     } catch {
       // Missing or unreadable: start clean rather than refusing to launch.
       this.cache = defaults
@@ -44,8 +57,13 @@ export class SettingsStore {
     this.cache = settings
     await mkdir(dirname(this.path), { recursive: true })
 
+    const onDisk: AppSettings = {
+      ...settings,
+      stream: { ...settings.stream, streamKey: this.secrets.encrypt(settings.stream.streamKey) },
+    }
+
     const temp = `${this.path}.tmp`
-    await writeFile(temp, JSON.stringify(settings, null, 2), { mode: 0o600 })
+    await writeFile(temp, JSON.stringify(onDisk, null, 2), { mode: 0o600 })
     await rename(temp, this.path)
   }
 

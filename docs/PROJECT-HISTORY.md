@@ -157,24 +157,57 @@ RTMPS-only at `rtmps://live-api-s.facebook.com:443/rtmp/` with limits ~720p /
 
 ---
 
-## 5. Where things stand (end of session, 26 July 2026)
+## 5. The professional audit (done after the initial merge)
 
-- **Repository:** `wag-spec/videovert` on GitHub. All work is on branch
-  `claude/vertical-live-streaming-app-joh6n8`.
-- **Pull request #1** merges that branch into `main`. It was awaiting the
-  owner's one-click merge.
+After the initial pull request was merged into `main`, the project was audited
+role by role, as if each member of a professional team reviewed their own
+domain. Verdicts, verified against the code rather than from memory:
+
+- **Solid:** product vision fully realised; architecture documented and
+  matching the code; engine-side testing strong; docs cross-checked; CI green.
+- **Fixed immediately** (the follow-up "audit fixes" pull request):
+  1. Sliders wrote settings.json on every tick of a drag → now debounced,
+     with a flush before session start.
+  2. Stream key was plaintext on disk → now encrypted with the OS keychain
+     (Electron `safeStorage`), with graceful fallback and invalidation.
+  3. Renderer now runs with `sandbox: true` (verified by the smoke test).
+  4. CI's FFmpeg download pinned to a dated release — builds are reproducible.
+- **Open, needs hardware or money (in priority order):**
+  1. **Hardware test matrix** — the NVENC / Quick Sync / AMF / Media
+     Foundation encoder paths and the real Facebook RTMPS path are written to
+     spec but have never executed; only the x264 software path ever ran
+     (no GPU or camera exists in the build environment). Needs one session on
+     a real Windows machine with a camera. **Top priority.**
+  2. No macOS build has ever been compiled (no mac CI job).
+  3. No renderer/React component tests; no accessibility audit.
+  4. No app icon/logo/brand — the installer carries the default Electron
+     icon; "Vertical Live" has had no trademark search.
+  5. Lawyer items: EULA/refund/privacy documents, patent position, and a
+     review of Facebook's platform terms for third-party streaming tools.
+  6. No end-user help (e.g. "how to get your Facebook stream key" with
+     screenshots) — all docs are developer/owner-facing.
+  7. Marketing: landing page and the demand test — designed, not executed.
+
+## 6. Where things stand (26 July 2026, after the audit)
+
+- **Repository:** `wag-spec/videovert` on GitHub. `main` contains the entire
+  initial project (initial PR merged by the owner's instruction).
+- **The audit-fixes pull request (#3)** carries the four fixes above plus this
+  document update; CI was green on it at the time of writing. If it is not
+  merged yet, merging it is the first step on resume.
 - **CI** (`.github/workflows/windows-build.yml`) builds an unsigned Windows
   `setup.exe` on every push and runs the test suite on Windows. Download:
-  repo → Actions → newest run → Artifacts → `VerticalLive-windows-setup`.
-  The bundled FFmpeg in CI builds is a GPL build, which the app detects and
-  treats as an unlocked evaluation copy — fine for testing, **not sellable**.
-- The first CI run's installer built successfully; its Windows test job
-  exposed a Windows-only path bug in one test, fixed in the commit that adds
-  this document.
+  repo → Actions → newest green run → Artifacts → `VerticalLive-windows-setup`
+  (requires GitHub login; artifacts expire after ~90 days, a fresh push
+  rebuilds one). The bundled FFmpeg in CI builds is a GPL build, which the app
+  detects and treats as an unlocked evaluation copy — fine for testing,
+  **not sellable**.
+- **Quality state:** 191/191 tests passing, TypeScript strict clean, headless
+  smoke test green with the sandbox enabled.
 
-## 6. What happens next (in order)
+## 7. What happens next (in order)
 
-1. **Merge PR #1** (one click on GitHub, works from a phone).
+1. **Merge the audit-fixes pull request** if it is still open.
 2. **Download the installer** from the Actions artifacts, install on any
    Windows PC with a camera, and go live to Facebook once (privacy "Only
    me"). While live, kill the network for a few seconds — watch the button go
@@ -190,7 +223,7 @@ RTMPS-only at `rtmps://live-api-s.facebook.com:443/rtmp/` with limits ~720p /
    auto-reframe subject tracking is the one people would genuinely pay for;
    then live-selling overlays; then true adaptive bitrate.
 
-## 7. Map of every document
+## 8. Map of every document
 
 | File | Contents |
 | --- | --- |
