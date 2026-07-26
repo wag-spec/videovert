@@ -1,0 +1,15 @@
+node_modules/
+out/
+dist/
+release/
+*.log
+.DS_Store
+.vite/
+coverage/
+
+# Local secrets — never commit a signing key or a stream key
+.env
+.env.local
+keys/
+*.pem
+*.pfx
