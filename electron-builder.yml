@@ -1,0 +1,56 @@
+appId: com.example.verticallive
+productName: Vertical Live
+copyright: Copyright © 2026
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+  - '!**/node_modules/ffmpeg-static/**'
+
+# The LGPL FFmpeg build and the RNNoise model live here. See docs/SHIPPING.md —
+# shipping the GPL ffmpeg-static build instead would put the whole application
+# under the GPL.
+extraResources:
+  - from: resources
+    to: .
+    filter:
+      - '**/*'
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+
+mac:
+  category: public.app-category.video
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    # Without these two strings macOS silently denies capture and the app looks
+    # broken rather than un-permitted.
+    NSCameraUsageDescription: Vertical Live needs your camera to stream and record video.
+    NSMicrophoneUsageDescription: Vertical Live needs your microphone to capture audio.
+
+linux:
+  target:
+    - AppImage
+  category: AudioVideo
+
+publish: null
