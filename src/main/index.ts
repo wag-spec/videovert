@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 
 import { IPC, type EnvironmentInfo, type StartSessionRequest } from '../shared/ipc.js'
 import { SettingsStore, redactSettings } from './settings/store.js'
+import { encryptSecret, decryptSecret } from './settings/secrets.js'
 import { SessionManager } from './session.js'
 import { enumerateDevices, enumerateFormats, reconcileSelection, defaultFormatFor } from './devices/index.js'
 import { locateFfmpeg, probeFfmpeg, type FfmpegInfo } from './ffmpeg/locate.js'
@@ -131,7 +132,9 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      // Sandboxed: the preload only needs contextBridge and ipcRenderer,
+      // both available inside the Chromium sandbox.
+      sandbox: true,
     },
   })
 
@@ -299,7 +302,10 @@ function trace(step: string): void {
 async function bootstrap(): Promise<void> {
   trace('start')
   const userData = app.getPath('userData')
-  settings = new SettingsStore(userData, safePath('videos', join(app.getPath('home'), 'Videos')))
+  settings = new SettingsStore(userData, safePath('videos', join(app.getPath('home'), 'Videos')), {
+    encrypt: encryptSecret,
+    decrypt: decryptSecret,
+  })
   await settings.load()
 
   trace('settings loaded')

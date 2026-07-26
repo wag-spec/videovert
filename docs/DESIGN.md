@@ -201,17 +201,19 @@ hardware I happened to test".
 
 ## Process and security model
 
-Electron with `contextIsolation: true` and `nodeIntegration: false`. Everything
-the renderer can do is enumerated in `src/preload/index.ts`. A strict CSP is set
-in `index.html`.
+Electron with `contextIsolation: true`, `nodeIntegration: false` and
+`sandbox: true` — the renderer runs inside the Chromium sandbox and everything
+it can do is enumerated in `src/preload/index.ts`. A strict CSP is set in
+`index.html`.
 
 Electron was chosen over WPF/WinUI for one decisive reason: Ecamm Live — the
 thing this is meant to replace — is macOS only. A Windows-only stack would have
 locked out the platform the original problem lives on.
 
-Secrets: stream keys are stored with mode `0600`, written atomically, and
-redacted from the diagnostics bundle, which is a file explicitly designed to be
-emailed to support.
+Secrets: stream keys are encrypted at rest with the OS keychain (Electron
+`safeStorage` — DPAPI on Windows, Keychain on macOS), stored with mode `0600`,
+written atomically, and redacted from the diagnostics bundle, which is a file
+explicitly designed to be emailed to support.
 
 ---
 
