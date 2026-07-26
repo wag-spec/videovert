@@ -60,11 +60,11 @@ function run(args: string[]): Promise<RunResult> {
     let stderr = ''
     let stderrLine = ''
 
-    child.stdout.on('data', (chunk: Buffer) => {
+    child.stdout?.on('data', (chunk: Buffer) => {
       previewFrames.push(...demuxer.push(chunk))
     })
 
-    child.stderr.on('data', (chunk: Buffer) => {
+    child.stderr?.on('data', (chunk: Buffer) => {
       const text = chunk.toString()
       stderr += text
       stderrLine += text

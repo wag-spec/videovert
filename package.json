@@ -1,11 +1,11 @@
 {
   "name": "videovert",
   "version": "0.1.0",
-  "description": "Vertical Live — crop a landscape camera to vertical, stream to Facebook and record locally at the same time.",
+  "description": "Vertical Live \u2014 crop a landscape camera to vertical, stream to Facebook and record locally at the same time.",
   "author": "Vertical Live",
   "license": "UNLICENSED",
   "private": true,
-  "main": "out/main/index.js",
+  "main": "out/main/index.cjs",
   "type": "module",
   "scripts": {
     "dev": "electron-vite dev",
@@ -14,8 +14,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e:pipeline": "node scripts/e2e-pipeline.mjs",
-    "keygen": "node scripts/license-tool.mjs",
+    "smoke": "electron-vite build && VL_SMOKE=1 electron --no-sandbox out/main/index.cjs",
+    "license": "node scripts/license-tool.mjs",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never"
   },
