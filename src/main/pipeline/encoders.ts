@@ -71,7 +71,8 @@ export const ENCODERS: EncoderInfo[] = [
   },
   {
     id: 'libx264',
-    label: 'x264 (software)',
+    // No "(software)" suffix: the UI appends that for any non-hardware encoder.
+    label: 'x264',
     priority: 90,
     platforms: ['win32', 'darwin', 'linux'],
     hardware: false,

@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "smoke": "electron-vite build && VL_SMOKE=1 electron --no-sandbox out/main/index.cjs",
+    "smoke": "electron-vite build && electron --no-sandbox out/main/index.cjs --smoke",
     "license": "node scripts/license-tool.mjs",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never"

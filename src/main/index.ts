@@ -17,6 +17,9 @@ import type { AppSettings, CaptureDevice, LicenseStatus, Platform } from '../sha
 
 const isDev = !app.isPackaged
 
+// --smoke works on every platform; the VL_SMOKE env form fails on Windows cmd.
+const smokeRequested = Boolean(process.env.VL_SMOKE) || process.argv.includes('--smoke')
+
 if (process.env.VL_DEBUG) console.error('[boot] module loaded')
 
 let window: BrowserWindow | null = null
@@ -334,7 +337,7 @@ async function bootstrap(): Promise<void> {
   await ensureSourceSelection(settings.get())
   trace('sources selected')
 
-  if (process.env.VL_SMOKE) await runSmokeTest()
+  if (smokeRequested) await runSmokeTest()
 }
 
 /**
@@ -350,16 +353,24 @@ async function runSmokeTest(): Promise<void> {
 
   try {
     if (!window) throw new Error('no window was created')
-    await new Promise((resolve) => setTimeout(resolve, 2500))
 
-    const probe = (await window.webContents.executeJavaScript(`(() => ({
-      title: document.title,
-      rootChildren: document.getElementById('root')?.childElementCount ?? 0,
-      panels: document.querySelectorAll('.panel').length,
-      transport: document.querySelectorAll('.go-button').length,
-      bridge: typeof window.verticalLive === 'object',
-      bodyText: (document.body.innerText || '').slice(0, 400),
-    }))()`)) as Record<string, unknown>
+    // Poll rather than sleep a fixed time: React mounts asynchronously after
+    // the settings IPC round-trip, and a loaded machine made a fixed wait
+    // flake. The panels appearing is the signal that the app truly settled.
+    const deadline = Date.now() + 20_000
+    let probe: Record<string, unknown> = {}
+    for (;;) {
+      probe = (await window.webContents.executeJavaScript(`(() => ({
+        title: document.title,
+        rootChildren: document.getElementById('root')?.childElementCount ?? 0,
+        panels: document.querySelectorAll('.panel').length,
+        transport: document.querySelectorAll('.go-button').length,
+        bridge: typeof window.verticalLive === 'object',
+        bodyText: (document.body.innerText || '').slice(0, 400),
+      }))()`)) as Record<string, unknown>
+      if ((probe.panels as number) >= 4 || Date.now() > deadline) break
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
 
     if (probe.rootChildren === 0) failures.push('renderer mounted nothing')
     if (probe.bridge !== true) failures.push('preload bridge missing')
@@ -415,7 +426,7 @@ if (!app.requestSingleInstanceLock()) {
       // with no window, no error, and nothing to report.
       const message = error instanceof Error ? error.stack ?? error.message : String(error)
       console.error('Vertical Live failed to start:', message)
-      if (process.env.VL_SMOKE) {
+      if (smokeRequested) {
         console.log(JSON.stringify({ ok: false, failures: [message] }, null, 2))
         app.exit(1)
         return

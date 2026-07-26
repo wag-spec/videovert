@@ -1,7 +1,7 @@
 /**
  * The licence-signing public key.
  *
- * Replace this before your first release: run `npm run keygen -- keygen`, keep
+ * Replace this before your first release: run `npm run license keygen`, keep
  * the private key somewhere you will still have in five years, and paste the
  * public half here. Shipping the placeholder means every licence check fails.
  *
